@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rename Faktur Pajak</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f5f6f8; --fg:#1d1f23; --card:#fff; --line:#d9dce1; --accent:#10B981; --muted:#6b7280; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16181c; --fg:#e8eaed; --card:#1f2228; --line:#353a42; --muted:#9aa0a6; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); padding:24px; }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: .95rem; }
+  #drop { border:2px dashed var(--line); border-radius:12px; padding:40px 20px; text-align:center; cursor:pointer; background:var(--card); transition:.15s; }
+  #drop.over { border-color: var(--accent); }
+  .actions { display:flex; gap:10px; margin:16px 0; flex-wrap:wrap; }
+  button { padding:10px 18px; border-radius:8px; border:0; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  .info { color: var(--muted); font-size: .9rem; margin-left:auto; align-self:center; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border-radius:10px; overflow:hidden; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); font-size:.9rem; word-break:break-all; }
+  th { background: rgba(127,127,127,.12); }
+  .ok { color:#059669; font-weight:600; }
+  .err { color:#dc2626; font-weight:600; }
+  .wait { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rename Faktur Pajak</h1>
+  <p class="sub">Nama file diubah sesuai nomor seri faktur di dalam PDF. Semua proses berjalan di browser Anda, file tidak diunggah ke server.</p>
+
+  <div id="drop">Seret PDF ke sini atau klik untuk memilih file</div>
+  <input type="file" id="file" accept="application/pdf" multiple hidden>
+
+  <div class="actions">
+    <button id="btnProses" disabled>Proses</button>
+    <button id="btnZip" disabled>Unduh hasil (ZIP)</button>
+    <span class="info" id="info"></span>
+  </div>
+
+  <table>
+    <thead><tr><th>File asli</th><th>Nama baru</th><th>Status</th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+  // Coretax mencetak: "Kode dan Nomor Seri Faktur Pajak: 04002600499753826"
+  const polaNomor = /Nomor\s*Seri\s*Faktur\s*Pajak\s*:\s*(\d{13,})/i;
+  // Nama PKP penjual: teks setelah "Pengusaha Kena Pajak: Nama :" sampai "Alamat"
+  const polaPkp = /Pengusaha\s*Kena\s*Pajak\s*:\s*Nama\s*:\s*(.+?)\s+Alamat\s*:/i;
+  // Tanggal faktur, misalnya "16 November 2026"
+  const polaTgl = /(\d{1,2})\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})/i;
+  const bulanPenuh = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+  const bulanSingkat = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+
+  const drop = document.getElementById("drop");
+  const inputFile = document.getElementById("file");
+  const btnProses = document.getElementById("btnProses");
+  const btnZip = document.getElementById("btnZip");
+  const info = document.getElementById("info");
+  const tbody = document.getElementById("tbody");
+
+  let files = [];
+  let hasil = [];
+
+  drop.addEventListener("click", () => inputFile.click());
+  inputFile.addEventListener("change", e => setFiles([...e.target.files]));
+  drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", e => {
+    e.preventDefault();
+    drop.classList.remove("over");
+    setFiles([...e.dataTransfer.files].filter(f => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")));
+  });
+  btnProses.addEventListener("click", proses);
+  btnZip.addEventListener("click", unduhZip);
+
+  function setFiles(list) {
+    files = list;
+    hasil = [];
+    info.textContent = `${files.length} file dipilih`;
+    btnProses.disabled = files.length === 0;
+    btnZip.disabled = true;
+    render();
+  }
+
+  async function ambilTeks(file) {
+    const data = new Uint8Array(await file.arrayBuffer());
+    const pdf = await pdfjsLib.getDocument({ data }).promise;
+    let teks = "";
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const konten = await page.getTextContent();
+      teks += konten.items.map(it => it.str).join(" ") + "\n";
+    }
+    return teks;
+  }
+
+  async function proses() {
+    btnProses.disabled = true;
+    hasil = files.map(f => ({ file: f, asli: f.name, baru: null, status: "Menunggu" }));
+    render();
+
+    const terpakai = new Set();
+    for (const row of hasil) {
+      row.status = "Membaca...";
+      render();
+      try {
+        // Rapikan spasi agar pola teks yang terpecah tetap cocok
+        const t = (await ambilTeks(row.file)).replace(/\s+/g, " ");
+        const nomor = t.match(polaNomor);
+        const pkp = t.match(polaPkp);
+        const tgl = t.match(polaTgl);
+        if (!nomor) {
+          row.status = "Nomor faktur tidak ditemukan";
+        } else if (!pkp) {
+          row.status = "Nama PKP tidak ditemukan";
+        } else {
+          const nama = pkp[1].trim().replace(/[\\/:*?"<>|]/g, "");
+          const idxBulan = tgl ? bulanPenuh.findIndex(b => b.toLowerCase() === tgl[2].toLowerCase()) : -1;
+          const bagianTgl = idxBulan >= 0 ? ` - ${bulanSingkat[idxBulan]}'${tgl[3].slice(-2)}` : "";
+          const dasar = `${nama} - ${nomor[1]}${bagianTgl}`;
+          let final = `${dasar}.pdf`;
+          let n = 2;
+          while (terpakai.has(final)) final = `${dasar} (${n++}).pdf`;
+          terpakai.add(final);
+          row.baru = final;
+          row.status = "OK";
+        }
+      } catch (err) {
+        row.status = "Gagal dibaca: " + err.message;
+      }
+      render();
+    }
+
+    btnProses.disabled = false;
+    btnZip.disabled = !hasil.some(r => r.baru);
+    const jumlahOk = hasil.filter(r => r.baru).length;
+    info.textContent = `${jumlahOk} dari ${hasil.length} file berhasil`;
+  }
+
+  async function unduhZip() {
+    const zip = new JSZip();
+    hasil.filter(r => r.baru).forEach(r => zip.file(r.baru, r.file));
+    const blob = await zip.generateAsync({ type: "blob" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "faktur_renamed.zip";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function render() {
+    tbody.replaceChildren();
+    for (const r of hasil.length ? hasil : files.map(f => ({ asli: f.name, baru: null, status: "" }))) {
+      const tr = document.createElement("tr");
+      const td1 = document.createElement("td");
+      const td2 = document.createElement("td");
+      const td3 = document.createElement("td");
+      td1.textContent = r.asli;
+      td2.textContent = r.baru || "-";
+      td3.textContent = r.status;
+      td3.className = r.status === "OK" ? "ok" : (r.status.startsWith("Membaca") || r.status === "Menunggu" || !r.status ? "wait" : "err");
+      tr.append(td1, td2, td3);
+      tbody.append(tr);
+    }
+  }
+</script>
+</body>
+</html>

@@ -60,8 +60,14 @@
   const polaPkp = /Pengusaha\s*Kena\s*Pajak\s*:\s*Nama\s*:\s*(.+?)\s+Alamat\s*:/i;
   // Tanggal faktur, misalnya "16 November 2026"
   const polaTgl = /(\d{1,2})\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})/i;
-  const bulanPenuh = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
-  const bulanSingkat = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+  // Nama pembeli (dipakai untuk faktur keluaran)
+  const polaPembeli = /Penerima\s*Jasa\s*Kena\s*Pajak\s*:\s*Nama\s*:\s*(.+?)\s+Alamat\s*:/i;
+  // Referensi, misalnya "(Referensi: INBU-261201-000002)"
+  const polaReferensi = /\(Referensi:\s*([^)]+?)\s*\)/i;
+  const bulanIndo = {
+    Januari: "Jan", Februari: "Feb", Maret: "Mar", April: "Apr", Mei: "May", Juni: "Jun",
+    Juli: "Jul", Agustus: "Aug", September: "Sep", Oktober: "Oct", November: "Nov", Desember: "Dec"
+  };
 
   const drop = document.getElementById("drop");
   const inputFile = document.getElementById("file");
@@ -119,17 +125,26 @@
         // Rapikan spasi agar pola teks yang terpecah tetap cocok
         const t = (await ambilTeks(row.file)).replace(/\s+/g, " ");
         const nomor = t.match(polaNomor);
-        const pkp = t.match(polaPkp);
         const tgl = t.match(polaTgl);
-        if (!nomor) {
+        const ref = t.match(polaReferensi);
+        // Jenis dari nama file Coretax: masukan = PKP penjual, keluaran = pembeli
+        const jenis = row.asli.startsWith("InputTaxInvoice") ? "masukan"
+                    : row.asli.startsWith("OutputTaxInvoice") ? "keluaran" : null;
+        const pihak = jenis === "masukan" ? t.match(polaPkp) : t.match(polaPembeli);
+        if (!jenis) {
+          row.status = "Nama file tidak dikenali (harus InputTaxInvoice atau OutputTaxInvoice)";
+        } else if (!nomor) {
           row.status = "Nomor faktur tidak ditemukan";
-        } else if (!pkp) {
-          row.status = "Nama PKP tidak ditemukan";
+        } else if (!pihak) {
+          row.status = jenis === "masukan" ? "Nama PKP tidak ditemukan" : "Nama pembeli tidak ditemukan";
         } else {
-          const nama = pkp[1].trim().replace(/[\\/:*?"<>|]/g, "");
-          const idxBulan = tgl ? bulanPenuh.findIndex(b => b.toLowerCase() === tgl[2].toLowerCase()) : -1;
-          const bagianTgl = idxBulan >= 0 ? ` - ${bulanSingkat[idxBulan]}'${tgl[3].slice(-2)}` : "";
-          const dasar = `${nama} - ${nomor[1]}${bagianTgl}`;
+          const nama = pihak[1].trim().replace(/[\\/:*?"<>|]/g, "");
+          let dasar = `${nama} - ${nomor[1]}`;
+          if (tgl) {
+            const kunci = Object.keys(bulanIndo).find(k => k.toLowerCase() === tgl[2].toLowerCase());
+            if (kunci) dasar += ` - ${tgl[1]} ${bulanIndo[kunci]}'${tgl[3].slice(-2)}`;
+          }
+          if (ref) dasar += ` - ${ref[1].replace(/[\\/:*?"<>|]/g, "-")}`;
           let final = `${dasar}.pdf`;
           let n = 2;
           while (terpakai.has(final)) final = `${dasar} (${n++}).pdf`;

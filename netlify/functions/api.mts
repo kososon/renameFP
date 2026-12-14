@@ -13,7 +13,7 @@ const DOKU_SECRET = process.env.DOKU_SECRET_KEY || "";
 
 // Superuser dibaca dari environment variable, tidak ditulis di kode
 const SU_USERNAME = process.env.SUPERUSER_USERNAME || "";
-const SU_HASH = process.env.SUPERUSER_PASSWORD_HASH || "";
+const SU_PASS = process.env.SUPERUSER_PASSWORD || "";
 
 export const config = { path: "/api/*" };
 
@@ -185,18 +185,17 @@ export default async (req: Request) => {
       const pw = String(password || "");
 
       if (SU_USERNAME && ident === SU_USERNAME.toLowerCase()) {
-        if (!SU_HASH || !cekPassword(pw, SU_HASH)) {
-          return json({ error: "Username atau password salah" }, 401);
-        }
-        const [su] = await db.sql`
-          INSERT INTO users (nama, email, password_hash, role)
-          VALUES (${SU_USERNAME}, ${ident}, ${SU_HASH}, 'superuser')
-          ON CONFLICT (email) DO UPDATE SET role = 'superuser', password_hash = EXCLUDED.password_hash
-          RETURNING *`;
-        const cookie = await buatSesi(su.id);
-        return json(await profil(su), 200, { "Set-Cookie": cookie });
-      }
-
+  const cocok = SU_PASS && pw.length === SU_PASS.length &&
+    crypto.timingSafeEqual(Buffer.from(pw), Buffer.from(SU_PASS));
+  if (!cocok) return json({ error: "Username atau password salah" }, 401);
+  const [su] = await db.sql`
+    INSERT INTO users (nama, email, password_hash, role)
+    VALUES (${SU_USERNAME}, ${ident}, 'superuser', 'superuser')
+    ON CONFLICT (email) DO UPDATE SET role = 'superuser'
+    RETURNING *`;
+  const cookie = await buatSesi(su.id);
+  return json(await profil(su), 200, { "Set-Cookie": cookie });
+}
       const rows = await db.sql`SELECT * FROM users WHERE email = ${ident}`;
       const user = rows[0];
       if (!user || !cekPassword(String(password || ""), user.password_hash)) {

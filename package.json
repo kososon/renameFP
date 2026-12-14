@@ -1,0 +1,8 @@
+{
+  "name": "rename-saas",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@netlify/database": "latest"
+  }
+}

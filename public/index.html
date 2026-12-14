@@ -5,99 +5,331 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Rename Faktur Pajak</title>
 <style>
-  :root { color-scheme: light dark; --bg:#f5f6f8; --fg:#1d1f23; --card:#fff; --line:#d9dce1; --accent:#10B981; --muted:#6b7280; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#16181c; --fg:#e8eaed; --card:#1f2228; --line:#353a42; --muted:#9aa0a6; }
+  :root {
+    --bg: #F5F0E8; --card: #FFFDF8; --fg: #3B2A1E; --muted: #8A7663;
+    --line: #E4D9C8; --accent: #D97757; --accent-d: #B9603F;
+    --side: #2F2219; --side-fg: #F5EBDD; --ok: #2E7D5B; --err: #B42318;
   }
   * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); padding:24px; }
-  .wrap { max-width: 900px; margin: 0 auto; }
-  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); }
+  .hidden { display: none !important; }
+
+  /* Login */
+  .auth { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .kartu-auth { width: 100%; max-width: 380px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
+  .logo { font-weight: 700; font-size: 1.15rem; color: var(--accent); margin-bottom: 18px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+  .tabs button { flex: 1; padding: 9px; border: 1px solid var(--line); background: transparent; border-radius: 8px; cursor: pointer; color: var(--muted); }
+  .tabs button.aktif { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* Layout */
+  .app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  .sidebar { background: var(--side); color: var(--side-fg); padding: 20px 14px; display: flex; flex-direction: column; }
+  .sidebar .logo { color: var(--accent); padding: 0 8px; }
+  nav { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+  .menu { text-align: left; background: transparent; border: 0; color: var(--side-fg); padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: .95rem; opacity: .85; }
+  .menu:hover { background: rgba(255,255,255,.06); }
+  .menu.aktif { background: var(--accent); color: #fff; opacity: 1; }
+  .bawah { margin-top: auto; border-top: 1px solid rgba(255,255,255,.1); padding-top: 14px; }
+  .bawah .nama { font-size: .85rem; opacity: .7; padding: 0 12px 8px; word-break: break-all; }
+  main { padding: 28px; overflow-x: auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 6px; }
   .sub { color: var(--muted); margin: 0 0 20px; font-size: .95rem; }
-  #drop { border:2px dashed var(--line); border-radius:12px; padding:40px 20px; text-align:center; cursor:pointer; background:var(--card); transition:.15s; }
-  #drop.over { border-color: var(--accent); }
-  .actions { display:flex; gap:10px; margin:16px 0; flex-wrap:wrap; }
-  button { padding:10px 18px; border-radius:8px; border:0; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; }
-  button:disabled { opacity:.4; cursor:not-allowed; }
-  .info { color: var(--muted); font-size: .9rem; margin-left:auto; align-self:center; }
-  table { width:100%; border-collapse:collapse; background:var(--card); border-radius:10px; overflow:hidden; }
-  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); font-size:.9rem; word-break:break-all; }
-  th { background: rgba(127,127,127,.12); }
-  .ok { color:#059669; font-weight:600; }
-  .err { color:#dc2626; font-weight:600; }
-  .wait { color: var(--muted); }
+
+  /* Kartu */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .card h2 { font-size: 1rem; margin: 0 0 12px; }
+  .stat { font-size: 1.5rem; font-weight: 700; color: var(--fg); }
+  .label { color: var(--muted); font-size: .85rem; margin-bottom: 4px; }
+  .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; background: #F3E3D3; color: var(--accent-d); }
+  .badge.berbayar { background: #DDEFE5; color: var(--ok); }
+  .baris { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
+  .baris:last-child { border-bottom: 0; }
+
+  form { display: flex; flex-direction: column; gap: 10px; }
+  input { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--fg); font-size: .95rem; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button.utama { padding: 11px 16px; border-radius: 8px; border: 0; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; font-size: .95rem; }
+  button.utama:hover { background: var(--accent-d); }
+  button.utama:disabled { opacity: .45; cursor: not-allowed; }
+  button.sekunder { padding: 10px 16px; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent-d); font-weight: 600; cursor: pointer; }
+  button.sekunder:disabled { opacity: .45; cursor: not-allowed; }
+  button.sekunder.terkunci { background: #4A3F35; border-color: #4A3F35; color: #CFC4B4; }
+  .pesan { font-size: .9rem; margin-top: 4px; min-height: 1em; }
+  .pesan.ok { color: var(--ok); } .pesan.err { color: var(--err); }
+  a { color: var(--accent-d); }
+
+  /* Proses */
+  #drop { border: 2px dashed var(--line); border-radius: 14px; padding: 36px 20px; text-align: center; cursor: pointer; background: var(--card); color: var(--muted); }
+  #drop.over { border-color: var(--accent); color: var(--accent-d); }
+  .aksi { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0; align-items: center; }
+  .aksi .info { margin-left: auto; color: var(--muted); font-size: .9rem; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: .9rem; word-break: break-word; }
+  th { background: #F3ECE0; color: var(--muted); font-weight: 600; }
+  .st-ok { color: var(--ok); font-weight: 600; }
+  .st-err { color: var(--err); font-weight: 600; }
+  .st-wait { color: var(--muted); }
+
+  @media (max-width: 700px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
+    nav { flex-direction: row; margin-top: 0; }
+    .bawah { margin-top: 0; border-top: 0; padding-top: 0; display: flex; gap: 6px; align-items: center; }
+    .bawah .nama { display: none; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>Rename Faktur Pajak</h1>
-  <p class="sub">Nama file diubah sesuai nomor seri faktur di dalam PDF. Semua proses berjalan di browser Anda, file tidak diunggah ke server.</p>
 
-  <div id="drop">Seret PDF ke sini atau klik untuk memilih file</div>
-  <input type="file" id="file" accept="application/pdf" multiple hidden>
-
-  <div class="actions">
-    <button id="btnProses" disabled>Proses</button>
-    <button id="btnZip" disabled>Unduh hasil (ZIP)</button>
-    <span class="info" id="info"></span>
+<!-- ===== LOGIN / DAFTAR ===== -->
+<section id="auth" class="auth hidden">
+  <div class="kartu-auth">
+    <div class="logo">Rename Faktur Pajak</div>
+    <div class="tabs">
+      <button data-tab="masuk" class="aktif">Masuk</button>
+      <button data-tab="daftar">Daftar</button>
+    </div>
+    <form id="formMasuk">
+      <input name="email" type="text" placeholder="Email atau username" autocomplete="username" required>
+      <input name="password" type="password" placeholder="Password" autocomplete="current-password" required>
+      <button class="utama" type="submit">Masuk</button>
+    </form>
+    <form id="formDaftar" class="hidden">
+      <input name="nama" placeholder="Nama lengkap" required>
+      <input name="email" type="email" placeholder="Email" required>
+      <input name="password" type="password" placeholder="Password (minimal 6 karakter)" minlength="6" required>
+      <button class="utama" type="submit">Buat akun</button>
+    </form>
+    <div id="pesanAuth" class="pesan"></div>
   </div>
+</section>
 
-  <table>
-    <thead><tr><th>File asli</th><th>Nama baru</th><th>Status</th></tr></thead>
-    <tbody id="tbody"></tbody>
-  </table>
+<!-- ===== APLIKASI ===== -->
+<div id="app" class="app hidden">
+  <aside class="sidebar">
+    <div class="logo">Rename Faktur</div>
+    <nav>
+      <button class="menu aktif" data-view="dashboard">Dashboard</button>
+      <button class="menu" data-view="proses">Proses Data</button>
+    </nav>
+    <div class="bawah">
+      <div class="nama" id="namaUser"></div>
+      <button class="menu" id="btnLogout">Logout</button>
+    </div>
+  </aside>
+
+  <main>
+    <!-- DASHBOARD -->
+    <section id="view-dashboard">
+      <h1>Dashboard</h1>
+      <p class="sub">Ringkasan akun dan saldo Anda.</p>
+      <div class="grid">
+        <div class="card">
+          <h2>Status akun</h2>
+          <span class="badge" id="statusBadge">-</span>
+          <div style="margin-top:14px">
+            <div class="baris"><span>Biaya per unduh</span><strong id="biayaUnduh">-</strong></div>
+            <div class="baris"><span>Proses</span><strong>Tidak dibatasi</strong></div>
+            <div class="baris"><span>Sisa gratis unduh</span><strong id="sisaUnduh">-</strong></div>
+          </div>
+        </div>
+        <div class="card berbayar hidden">
+          <h2>Saldo</h2>
+          <div class="label">Saldo tersedia</div>
+          <div class="stat" id="saldo">-</div>
+          <div class="label" style="margin-top:12px">Perkiraan jumlah unduh</div>
+          <div class="stat" style="font-size:1.1rem" id="estimasi">-</div>
+        </div>
+      </div>
+
+      <div class="card" style="max-width:520px">
+        <h2>Isi saldo</h2>
+        <form id="formTopup">
+          <input name="amount" type="number" min="5000" step="1000" placeholder="Nominal (Rp), minimal 5.000" required>
+          <button class="utama" type="submit">Bayar via DOKU</button>
+          <div class="pesan" id="pesanTopup"></div>
+        </form>
+        <p class="sub" style="margin:12px 0 0;font-size:.85rem">Saldo bertambah setelah pembayaran berhasil. Klik Refresh jika belum terlihat.</p>
+        <button class="sekunder" id="btnRefresh" style="margin-top:10px">Refresh</button>
+      </div>
+    </section>
+
+    <!-- PROSES DATA -->
+    <section id="view-proses" class="hidden">
+      <h1>Proses Data</h1>
+      <p class="sub">Pilih PDF faktur Coretax, lalu proses dan unduh hasilnya. Proses gratis. Unduh hasil dihitung per unduhan.</p>
+
+      <div id="drop">Seret PDF ke sini atau klik untuk memilih file</div>
+      <input type="file" id="fileInput" accept="application/pdf" multiple hidden>
+
+      <div class="aksi">
+        <button class="utama" id="btnProses" disabled>Proses</button>
+        <button class="sekunder" id="btnUnduh" disabled>Unduh hasil (ZIP)</button>
+        <span class="info" id="infoProses"></span>
+      </div>
+      <div class="pesan" id="pesanProses"></div>
+
+      <table>
+        <thead><tr><th>File asli</th><th>Nama baru</th><th>Status</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </section>
+  </main>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
-    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
-  // Coretax mencetak: "Kode dan Nomor Seri Faktur Pajak: 04002600499753826"
+  const $ = s => document.querySelector(s);
+  const rupiah = n => "Rp " + Number(n).toLocaleString("id-ID");
+  let me = null;
+  let files = [];
+  let hasil = [];
+
+  // ----- pola baca faktur Coretax -----
   const polaNomor = /Nomor\s*Seri\s*Faktur\s*Pajak\s*:\s*(\d{13,})/i;
-  // Nama PKP penjual: teks setelah "Pengusaha Kena Pajak: Nama :" sampai "Alamat"
   const polaPkp = /Pengusaha\s*Kena\s*Pajak\s*:\s*Nama\s*:\s*(.+?)\s+Alamat\s*:/i;
-  // Tanggal faktur, misalnya "16 November 2026"
-  const polaTgl = /(\d{1,2})\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})/i;
-  // Nama pembeli (dipakai untuk faktur keluaran)
   const polaPembeli = /Penerima\s*Jasa\s*Kena\s*Pajak\s*:\s*Nama\s*:\s*(.+?)\s+Alamat\s*:/i;
-  // Referensi, misalnya "(Referensi: INBU-261201-000002)"
+  const polaTgl = /(\d{1,2})\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})/i;
   const polaReferensi = /\(Referensi:\s*([^)]+?)\s*\)/i;
   const bulanIndo = {
     Januari: "Jan", Februari: "Feb", Maret: "Mar", April: "Apr", Mei: "May", Juni: "Jun",
     Juli: "Jul", Agustus: "Aug", September: "Sep", Oktober: "Oct", November: "Nov", Desember: "Dec"
   };
 
-  const drop = document.getElementById("drop");
-  const inputFile = document.getElementById("file");
-  const btnProses = document.getElementById("btnProses");
-  const btnZip = document.getElementById("btnZip");
-  const info = document.getElementById("info");
-  const tbody = document.getElementById("tbody");
+  // ----- helper API -----
+  async function api(path, method = "GET", body) {
+    const r = await fetch(path, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await r.json().catch(() => ({}));
+    return { ok: r.ok, data };
+  }
 
-  let files = [];
-  let hasil = [];
+  function pesan(el, teks, ok) {
+    el.className = "pesan " + (ok ? "ok" : "err");
+    el.textContent = teks;
+  }
 
-  drop.addEventListener("click", () => inputFile.click());
-  inputFile.addEventListener("change", e => setFiles([...e.target.files]));
+  // ----- tampilan -----
+  function tampilAuth() { $("#auth").classList.remove("hidden"); $("#app").classList.add("hidden"); }
+  function tampilApp() { $("#auth").classList.add("hidden"); $("#app").classList.remove("hidden"); }
+  function tampilView(nama) {
+    document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== "view-" + nama));
+    document.querySelectorAll(".menu[data-view]").forEach(b => b.classList.toggle("aktif", b.dataset.view === nama));
+  }
+
+  function renderDashboard() {
+    if (!me) return;
+    const berbayar = me.status === "Berbayar";
+    $("#statusBadge").textContent = me.status;
+    $("#statusBadge").classList.toggle("berbayar", berbayar);
+    $("#biayaUnduh").textContent = me.biayaUnduh === 0 ? "Gratis" : rupiah(me.biayaUnduh) + " / unduh";
+    $("#sisaUnduh").textContent = me.superuser ? "Tidak terbatas" : me.sisaUnduhGratis + " dari 10";
+    $("#saldo").textContent = rupiah(me.saldo);
+    $("#estimasi").textContent = me.estimasiUnduh + " kali unduh";
+    document.querySelectorAll(".berbayar").forEach(el => el.classList.toggle("hidden", !berbayar));
+    $("#namaUser").textContent = me.nama;
+    $("#infoProses").textContent = me.status === "Berbayar" ? "Saldo: " + rupiah(me.saldo) : "Sisa gratis: " + me.sisaUnduhGratis + "x unduh";
+    updateTombolUnduh();
+  }
+
+  // Tombol unduh terkunci jika kuota gratis habis dan saldo tidak cukup (Rp 500)
+  function unduhTerkunci() { return !!me && !me.superuser && me.sisaUnduhGratis === 0 && me.saldo < 500; }
+  function updateTombolUnduh() { $("#btnUnduh").classList.toggle("terkunci", unduhTerkunci()); }
+  function arahKeIsiSaldo() {
+    tampilView("dashboard");
+    $("#formTopup input").focus();
+    $("#view-dashboard").scrollIntoView({ behavior: "smooth" });
+  }
+
+  async function muatProfil() {
+    const r = await api("/api/me");
+    if (!r.ok) { me = null; tampilAuth(); return false; }
+    me = r.data;
+    tampilApp();
+    renderDashboard();
+    return true;
+  }
+
+  // ----- login, daftar, logout -----
+  document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("aktif", x === b));
+    $("#formMasuk").classList.toggle("hidden", b.dataset.tab !== "masuk");
+    $("#formDaftar").classList.toggle("hidden", b.dataset.tab !== "daftar");
+    $("#pesanAuth").textContent = "";
+  }));
+
+  $("#formMasuk").addEventListener("submit", async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const r = await api("/api/login", "POST", { email: f.get("email"), password: f.get("password") });
+    if (!r.ok) return pesan($("#pesanAuth"), r.data.error || "Gagal masuk", false);
+    me = r.data; tampilApp(); tampilView("dashboard"); renderDashboard();
+  });
+
+  $("#formDaftar").addEventListener("submit", async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const r = await api("/api/register", "POST", { nama: f.get("nama"), email: f.get("email"), password: f.get("password") });
+    if (!r.ok) return pesan($("#pesanAuth"), r.data.error || "Gagal membuat akun", false);
+    me = r.data; tampilApp(); tampilView("dashboard"); renderDashboard();
+  });
+
+  $("#btnLogout").addEventListener("click", async () => {
+    await api("/api/logout", "POST");
+    me = null; files = []; hasil = [];
+    renderTabel();
+    tampilAuth();
+  });
+
+  // ----- navigasi sidebar -----
+  document.querySelectorAll(".menu[data-view]").forEach(b => b.addEventListener("click", async () => {
+    tampilView(b.dataset.view);
+    await muatProfil();
+  }));
+
+  // ----- top up -----
+  $("#formTopup").addEventListener("submit", async e => {
+    e.preventDefault();
+    const amount = Number(new FormData(e.target).get("amount"));
+    const out = $("#pesanTopup");
+    if (amount < 5000) return pesan(out, "Minimal top up Rp 5.000", false);
+    const r = await api("/api/topup", "POST", { amount });
+    if (!r.ok) return pesan(out, r.data.error || "Gagal membuat pembayaran", false);
+    out.className = "pesan ok";
+    out.innerHTML = "";
+    const a = document.createElement("a");
+    a.href = r.data.paymentUrl; a.target = "_blank"; a.textContent = "Buka halaman pembayaran DOKU";
+    out.append(a);
+    e.target.reset();
+  });
+
+  $("#btnRefresh").addEventListener("click", muatProfil);
+
+  // ----- proses faktur -----
+  const drop = $("#drop");
+  const fileInput = $("#fileInput");
+  drop.addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", e => setFiles([...e.target.files]));
   drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
   drop.addEventListener("dragleave", () => drop.classList.remove("over"));
   drop.addEventListener("drop", e => {
-    e.preventDefault();
-    drop.classList.remove("over");
-    setFiles([...e.dataTransfer.files].filter(f => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")));
+    e.preventDefault(); drop.classList.remove("over");
+    setFiles([...e.dataTransfer.files].filter(f => f.name.toLowerCase().endsWith(".pdf")));
   });
-  btnProses.addEventListener("click", proses);
-  btnZip.addEventListener("click", unduhZip);
 
   function setFiles(list) {
-    files = list;
-    hasil = [];
-    info.textContent = `${files.length} file dipilih`;
-    btnProses.disabled = files.length === 0;
-    btnZip.disabled = true;
-    render();
+    files = list; hasil = [];
+    $("#btnProses").disabled = files.length === 0;
+    $("#btnUnduh").disabled = true;
+    renderTabel();
   }
 
   async function ambilTeks(file) {
@@ -112,85 +344,102 @@
     return teks;
   }
 
-  async function proses() {
-    btnProses.disabled = true;
-    hasil = files.map(f => ({ file: f, asli: f.name, baru: null, status: "Menunggu" }));
-    render();
-
-    const terpakai = new Set();
-    for (const row of hasil) {
-      row.status = "Membaca...";
-      render();
-      try {
-        // Rapikan spasi agar pola teks yang terpecah tetap cocok
-        const t = (await ambilTeks(row.file)).replace(/\s+/g, " ");
-        const nomor = t.match(polaNomor);
-        const tgl = t.match(polaTgl);
-        const ref = t.match(polaReferensi);
-        // Jenis dari nama file Coretax: masukan = PKP penjual, keluaran = pembeli
-        const jenis = row.asli.startsWith("InputTaxInvoice") ? "masukan"
-                    : row.asli.startsWith("OutputTaxInvoice") ? "keluaran" : null;
-        const pihak = jenis === "masukan" ? t.match(polaPkp) : t.match(polaPembeli);
-        if (!jenis) {
-          row.status = "Nama file tidak dikenali (harus InputTaxInvoice atau OutputTaxInvoice)";
-        } else if (!nomor) {
-          row.status = "Nomor faktur tidak ditemukan";
-        } else if (!pihak) {
-          row.status = jenis === "masukan" ? "Nama PKP tidak ditemukan" : "Nama pembeli tidak ditemukan";
-        } else {
-          const nama = pihak[1].trim().replace(/[\\/:*?"<>|]/g, "");
-          let dasar = `${nama} - ${nomor[1]}`;
-          if (tgl) {
-            const kunci = Object.keys(bulanIndo).find(k => k.toLowerCase() === tgl[2].toLowerCase());
-            if (kunci) dasar += ` - ${tgl[1]} ${bulanIndo[kunci]}'${tgl[3].slice(-2)}`;
-          }
-          if (ref) dasar += ` - ${ref[1].replace(/[\\/:*?"<>|]/g, "-")}`;
-          let final = `${dasar}.pdf`;
-          let n = 2;
-          while (terpakai.has(final)) final = `${dasar} (${n++}).pdf`;
-          terpakai.add(final);
-          row.baru = final;
-          row.status = "OK";
-        }
-      } catch (err) {
-        row.status = "Gagal dibaca: " + err.message;
-      }
-      render();
+  async function namaBaru(file) {
+    const t = (await ambilTeks(file)).replace(/\s+/g, " ");
+    const jenis = file.name.startsWith("InputTaxInvoice") ? "masukan"
+                : file.name.startsWith("OutputTaxInvoice") ? "keluaran" : null;
+    if (!jenis) throw new Error("Nama file tidak dikenali (harus InputTaxInvoice atau OutputTaxInvoice)");
+    const nomor = t.match(polaNomor);
+    if (!nomor) throw new Error("Nomor faktur tidak ditemukan");
+    const pihak = t.match(jenis === "masukan" ? polaPkp : polaPembeli);
+    if (!pihak) throw new Error(jenis === "masukan" ? "Nama PKP tidak ditemukan" : "Nama pembeli tidak ditemukan");
+    const nama = pihak[1].trim().replace(/[\\/:*?"<>|]/g, "");
+    let dasar = `${nama} - ${nomor[1]}`;
+    const tgl = t.match(polaTgl);
+    if (tgl) {
+      const kunci = Object.keys(bulanIndo).find(k => k.toLowerCase() === tgl[2].toLowerCase());
+      if (kunci) dasar += ` - ${tgl[1]} ${bulanIndo[kunci]}'${tgl[3].slice(-2)}`;
     }
-
-    btnProses.disabled = false;
-    btnZip.disabled = !hasil.some(r => r.baru);
-    const jumlahOk = hasil.filter(r => r.baru).length;
-    info.textContent = `${jumlahOk} dari ${hasil.length} file berhasil`;
+    const ref = t.match(polaReferensi);
+    if (ref) dasar += ` - ${ref[1].replace(/[\\/:*?"<>|]/g, "-")}`;
+    return dasar;
   }
 
-  async function unduhZip() {
+  $("#btnProses").addEventListener("click", async () => {
+    const pesanEl = $("#pesanProses");
+    const r = await api("/api/proses", "POST");
+    if (!r.ok) {
+      pesan(pesanEl, r.data.error || "Gagal memproses", false);
+      return;
+    }
+    me = r.data; renderDashboard();
+    pesan(pesanEl, "", true);
+
+    hasil = [];
+    const terpakai = new Set();
+    for (const f of files) {
+      const row = { file: f, asli: f.name, baru: null, status: "Membaca..." };
+      hasil.push(row);
+      renderTabel();
+      try {
+        const dasar = await namaBaru(f);
+        let fin = `${dasar}.pdf`;
+        let n = 2;
+        while (terpakai.has(fin)) fin = `${dasar} (${n++}).pdf`;
+        terpakai.add(fin);
+        row.baru = fin;
+        row.status = "OK";
+      } catch (err) {
+        row.status = err.message;
+      }
+      renderTabel();
+    }
+    $("#btnUnduh").disabled = !hasil.some(r => r.baru);
+  });
+
+  $("#btnUnduh").addEventListener("click", async () => {
+    const pesanEl = $("#pesanProses");
+    if ($("#btnUnduh").disabled) return;
+    if (unduhTerkunci()) return arahKeIsiSaldo();
+    const r = await api("/api/unduh", "POST");
+    if (!r.ok) {
+      pesan(pesanEl, r.data.error || "Gagal mengunduh", false);
+      return;
+    }
+    me = r.data; renderDashboard();
+
     const zip = new JSZip();
-    hasil.filter(r => r.baru).forEach(r => zip.file(r.baru, r.file));
+    hasil.filter(x => x.baru).forEach(x => zip.file(x.baru, x.file));
     const blob = await zip.generateAsync({ type: "blob" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url;
-    a.download = "faktur_renamed.zip";
+    a.href = url; a.download = "faktur_renamed.zip";
     a.click();
     URL.revokeObjectURL(url);
-  }
+    pesan(pesanEl, "Unduhan dimulai", true);
+  });
 
-  function render() {
+  function renderTabel() {
+    const tbody = $("#tbody");
     tbody.replaceChildren();
-    for (const r of hasil.length ? hasil : files.map(f => ({ asli: f.name, baru: null, status: "" }))) {
+    const baris = hasil.length ? hasil : files.map(f => ({ asli: f.name, baru: null, status: "" }));
+    for (const r of baris) {
       const tr = document.createElement("tr");
-      const td1 = document.createElement("td");
-      const td2 = document.createElement("td");
+      const td1 = document.createElement("td"); td1.textContent = r.asli;
+      const td2 = document.createElement("td"); td2.textContent = r.baru || "-";
       const td3 = document.createElement("td");
-      td1.textContent = r.asli;
-      td2.textContent = r.baru || "-";
       td3.textContent = r.status;
-      td3.className = r.status === "OK" ? "ok" : (r.status.startsWith("Membaca") || r.status === "Menunggu" || !r.status ? "wait" : "err");
+      td3.className = r.status === "OK" ? "st-ok" : (!r.status || r.status.startsWith("Membaca") ? "st-wait" : "st-err");
       tr.append(td1, td2, td3);
       tbody.append(tr);
     }
   }
+
+  // ----- mulai -----
+  (async () => {
+    const ok = await muatProfil();
+    if (ok) tampilView("dashboard");
+  })();
 </script>
 </body>
 </html>

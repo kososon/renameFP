@@ -1,0 +1,33 @@
+CREATE TABLE users (
+  id SERIAL PRIMARY KEY,
+  nama TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  saldo INTEGER NOT NULL DEFAULT 0,
+  total_topup INTEGER NOT NULL DEFAULT 0,
+  dibuat TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  dibuat TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE topups (
+  invoice TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'PENDING',
+  dibuat TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE pemakaian (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  jenis TEXT NOT NULL CHECK (jenis IN ('proses', 'unduh')),
+  biaya INTEGER NOT NULL DEFAULT 0,
+  dibuat TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX pemakaian_user_idx ON pemakaian(user_id);

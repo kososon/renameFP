@@ -60,6 +60,13 @@
   .pesan.ok { color: var(--ok); } .pesan.err { color: var(--err); }
   a { color: var(--accent-d); }
 
+  /* Timer */
+  .timer { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
+  .timer svg { flex-shrink: 0; }
+  .ring-bg { fill: none; stroke: var(--line); stroke-width: 8; }
+  .ring { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 326.73; stroke-dashoffset: 0; transition: stroke-dashoffset 1s linear; }
+  .timer-angka { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
   /* Proses */
   #drop { border: 2px dashed var(--line); border-radius: 14px; padding: 36px 20px; text-align: center; cursor: pointer; background: var(--card); color: var(--muted); }
   #drop.over { border-color: var(--accent); color: var(--accent-d); }
@@ -79,12 +86,6 @@
     .bawah { margin-top: 0; border-top: 0; padding-top: 0; display: flex; gap: 6px; align-items: center; }
     .bawah .nama { display: none; }
   }
-  /* Timer */
-  .timer { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
-  .timer svg { flex-shrink: 0; }
-  .ring-bg { fill: none; stroke: var(--line); stroke-width: 8; }
-  .ring { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 326.73; stroke-dashoffset: 0; transition: stroke-dashoffset 1s linear; }
-  .timer-angka { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -131,6 +132,24 @@
     <section id="view-dashboard">
       <h1>Dashboard</h1>
       <p class="sub">Ringkasan akun dan saldo Anda.</p>
+
+      <!-- Kartu verifikasi email (tampil hanya jika email belum terverifikasi) -->
+      <div class="card hidden" id="kartuVerif" style="margin-bottom:16px;max-width:520px">
+        <h2>Verifikasi email</h2>
+        <p class="sub" style="margin:0 0 12px;font-size:.9rem">
+          Kami mengirim kode 6 digit ke <b id="emailVerif"></b>. Masukkan kode di bawah untuk bisa mengunduh hasil. Proses tetap bisa dipakai tanpa verifikasi.
+        </p>
+        <form id="formVerif">
+          <input name="kode" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="Kode 6 digit" autocomplete="one-time-code" required>
+          <button class="utama" type="submit">Verifikasi</button>
+        </form>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
+          <button class="sekunder" id="btnKirimUlang" type="button">Kirim ulang kode</button>
+          <span class="label" id="cdKirim"></span>
+        </div>
+        <div class="pesan" id="pesanVerif"></div>
+      </div>
+
       <div class="grid">
         <div class="card">
           <h2>Status akun</h2>
@@ -253,6 +272,12 @@
     document.querySelectorAll(".berbayar").forEach(el => el.classList.toggle("hidden", !berbayar));
     $("#namaUser").textContent = me.nama;
     $("#infoProses").textContent = me.status === "Berbayar" ? "Saldo: " + rupiah(me.saldo) : "Sisa gratis: " + me.sisaUnduhGratis + "x unduh";
+
+    // Kartu verifikasi hanya untuk akun biasa yang belum terverifikasi
+    const perluVerif = me.emailVerified === false && !me.superuser;
+    $("#kartuVerif").classList.toggle("hidden", !perluVerif);
+    $("#emailVerif").textContent = me.email || "";
+
     updateTombolUnduh();
   }
 
@@ -296,6 +321,8 @@
     const r = await api("/api/register", "POST", { nama: f.get("nama"), email: f.get("email"), password: f.get("password") });
     if (!r.ok) return pesan($("#pesanAuth"), r.data.error || "Gagal membuat akun", false);
     me = r.data; tampilApp(); tampilView("dashboard"); renderDashboard();
+    // Kode sudah dikirim saat daftar, jadi tombol kirim ulang diberi jeda
+    if (me.emailVerified === false) mulaiCooldownKirim(60);
   });
 
   $("#btnLogout").addEventListener("click", async () => {
@@ -310,6 +337,43 @@
     tampilView(b.dataset.view);
     await muatProfil();
   }));
+
+  // ----- verifikasi email -----
+  let cdTimer = null;
+  function mulaiCooldownKirim(detik = 60) {
+    const btn = $("#btnKirimUlang");
+    const lbl = $("#cdKirim");
+    let sisa = detik;
+    btn.disabled = true;
+    clearInterval(cdTimer);
+    const tampil = () => { lbl.textContent = sisa > 0 ? `Kirim ulang dalam ${sisa} detik` : ""; };
+    tampil();
+    cdTimer = setInterval(() => {
+      sisa--;
+      if (sisa <= 0) { clearInterval(cdTimer); btn.disabled = false; }
+      tampil();
+    }, 1000);
+  }
+
+  $("#formVerif").addEventListener("submit", async e => {
+    e.preventDefault();
+    const kode = new FormData(e.target).get("kode");
+    const out = $("#pesanVerif");
+    const r = await api("/api/verifikasi/cek", "POST", { code: kode });
+    if (!r.ok) return pesan(out, r.data.error || "Verifikasi gagal", false);
+    me = r.data;
+    e.target.reset();
+    renderDashboard();
+    alert("Email berhasil diverifikasi. Anda sekarang bisa mengunduh hasil.");
+  });
+
+  $("#btnKirimUlang").addEventListener("click", async () => {
+    const out = $("#pesanVerif");
+    const r = await api("/api/verifikasi/kirim", "POST");
+    if (!r.ok) return pesan(out, r.data.error || "Gagal mengirim kode", false);
+    pesan(out, "Kode baru sudah dikirim ke email Anda.", true);
+    mulaiCooldownKirim(60);
+  });
 
   // ----- top up -----
   let timerId = null;
@@ -381,6 +445,7 @@
     e.target.reset();
     mulaiTimer(120);
   });
+
   $("#btnRefresh").addEventListener("click", muatProfil);
 
   // ----- proses faktur -----
@@ -473,6 +538,13 @@
     if (unduhTerkunci()) return arahKeIsiSaldo();
     const r = await api("/api/unduh", "POST");
     if (!r.ok) {
+      if (r.data.butuhVerifikasi) {
+        // Arahkan ke kartu verifikasi di dashboard
+        tampilView("dashboard");
+        pesan($("#pesanVerif"), "Verifikasi email dulu sebelum mengunduh.", false);
+        $("#kartuVerif").scrollIntoView({ behavior: "smooth" });
+        return;
+      }
       pesan(pesanEl, r.data.error || "Gagal mengunduh", false);
       return;
     }

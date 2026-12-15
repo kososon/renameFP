@@ -2,7 +2,47 @@ import crypto from "node:crypto";
 import { getDatabase } from "@netlify/database";
 
 const db = getDatabase();
+let schemaSiap: Promise<void> | null = null;
 
+function pastikanTabel() {
+  if (!schemaSiap) {
+    schemaSiap = (async () => {
+      await db.sql`CREATE TABLE IF NOT EXISTS users (
+        id SERIAL PRIMARY KEY,
+        nama TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        saldo INTEGER NOT NULL DEFAULT 0,
+        total_topup INTEGER NOT NULL DEFAULT 0,
+        role TEXT NOT NULL DEFAULT 'user',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
+      await db.sql`CREATE TABLE IF NOT EXISTS sessions (
+        token_hash TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
+      await db.sql`CREATE TABLE IF NOT EXISTS topups (
+        invoice TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        amount INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
+      await db.sql`CREATE TABLE IF NOT EXISTS pemakaian (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        jenis TEXT NOT NULL,
+        biaya INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
+    })().catch((err) => {
+      schemaSiap = null; // coba lagi di request berikutnya jika gagal
+      throw err;
+    });
+  }
+  return schemaSiap;
+}
 const FREE_LIMIT = 10;       // gratis per akun: 10x proses dan 10x unduh
 const HARGA_UNDUH = 500;     // Rp per unduh setelah kuota gratis habis
 const MIN_TOPUP = 5000;      // minimal top up Rp 5.000

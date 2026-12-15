@@ -147,7 +147,7 @@ async function buatCheckoutDoku(p: { invoice: string; amount: number; nama: stri
   const target = "/checkout/v1/payment";
   const body = JSON.stringify({
     order: { invoice_number: p.invoice, amount: p.amount, currency: "IDR" },
-    payment: { payment_due_date: 60 },
+    payment: { payment_due_date: 15 },
     customer: { name: p.nama, email: p.email },
   });
   const requestId = crypto.randomUUID();

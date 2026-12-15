@@ -79,6 +79,12 @@
     .bawah { margin-top: 0; border-top: 0; padding-top: 0; display: flex; gap: 6px; align-items: center; }
     .bawah .nama { display: none; }
   }
+  /* Timer */
+  .timer { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
+  .timer svg { flex-shrink: 0; }
+  .ring-bg { fill: none; stroke: var(--line); stroke-width: 8; }
+  .ring { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 326.73; stroke-dashoffset: 0; transition: stroke-dashoffset 1s linear; }
+  .timer-angka { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -153,6 +159,16 @@
         </form>
         <p class="sub" style="margin:12px 0 0;font-size:.85rem">Saldo bertambah setelah pembayaran berhasil. Klik Refresh jika belum terlihat.</p>
         <button class="sekunder" id="btnRefresh" style="margin-top:10px">Refresh</button>
+        <div id="timerBox" class="timer hidden">
+          <svg width="110" height="110" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="52" class="ring-bg"></circle>
+            <circle id="timerCincin" cx="60" cy="60" r="52" class="ring" transform="rotate(-90 60 60)"></circle>
+          </svg>
+          <div>
+            <div id="timerAngka" class="timer-angka">02:00</div>
+            <div class="label">Menunggu pembayaran. Saldo diperbarui otomatis, lalu halaman dimuat ulang.</div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -296,21 +312,75 @@
   }));
 
   // ----- top up -----
+  let timerId = null;
+
+  function mulaiTimer(detik = 120) {
+    const KELILING = 2 * Math.PI * 52;
+    const angka = $("#timerAngka");
+    const cincin = $("#timerCincin");
+    $("#timerBox").classList.remove("hidden");
+    clearInterval(timerId);
+    let sisa = detik;
+
+    const tampil = () => {
+      const m = String(Math.floor(sisa / 60)).padStart(2, "0");
+      const d = String(sisa % 60).padStart(2, "0");
+      angka.textContent = `${m}:${d}`;
+      cincin.style.strokeDashoffset = KELILING * (1 - sisa / detik);
+    };
+    tampil();
+
+    timerId = setInterval(() => {
+      sisa--;
+      if (sisa <= 0) {
+        clearInterval(timerId);
+        angka.textContent = "00:00";
+        // Muat ulang halaman dengan parameter unik agar tidak memakai cache
+        location.href = location.pathname + "?r=" + Date.now();
+        return;
+      }
+      tampil();
+    }, 1000);
+  }
+
   $("#formTopup").addEventListener("submit", async e => {
     e.preventDefault();
     const amount = Number(new FormData(e.target).get("amount"));
     const out = $("#pesanTopup");
+    const tombol = e.target.querySelector("button");
     if (amount < 5000) return pesan(out, "Minimal top up Rp 5.000", false);
-    const r = await api("/api/topup", "POST", { amount });
-    if (!r.ok) return pesan(out, r.data.error || "Gagal membuat pembayaran", false);
-    out.className = "pesan ok";
-    out.innerHTML = "";
-    const a = document.createElement("a");
-    a.href = r.data.paymentUrl; a.target = "_blank"; a.textContent = "Buka halaman pembayaran DOKU";
-    out.append(a);
-    e.target.reset();
-  });
 
+    // Tab kosong dibuka langsung saat klik, supaya tidak diblokir popup browser
+    const tab = window.open("", "_blank");
+    tombol.disabled = true;
+    tombol.textContent = "Membuat tagihan...";
+
+    const r = await api("/api/topup", "POST", { amount });
+
+    tombol.disabled = false;
+    tombol.textContent = "Bayar via DOKU";
+
+    if (!r.ok) {
+      if (tab) tab.close();
+      return pesan(out, r.data.error || "Gagal membuat pembayaran", false);
+    }
+
+    if (tab) {
+      tab.location.href = r.data.paymentUrl;
+      pesan(out, "Halaman pembayaran DOKU dibuka di tab baru.", true);
+    } else {
+      // Jika popup tetap diblokir, tampilkan link manual
+      out.className = "pesan ok";
+      out.innerHTML = "";
+      const a = document.createElement("a");
+      a.href = r.data.paymentUrl; a.target = "_blank";
+      a.textContent = "Buka halaman pembayaran DOKU";
+      out.append(a);
+    }
+
+    e.target.reset();
+    mulaiTimer(120);
+  });
   $("#btnRefresh").addEventListener("click", muatProfil);
 
   // ----- proses faktur -----

@@ -172,7 +172,7 @@ async function buatCheckoutDoku(p: { invoice: string; amount: number; nama: stri
 // ---------- handler ----------
 export default async (req: Request) => {
   const p = new URL(req.url).pathname;
-  try {
+  try {    await pastikanTabel();
     // Webhook DOKU: tanpa login, tetapi wajib lolos verifikasi signature
     if (req.method === "POST" && p === "/api/doku/notify") {
       const body = await req.text();

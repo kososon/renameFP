@@ -31,7 +31,7 @@
   .menu:hover { background: rgba(255,255,255,.06); }
   .menu.aktif { background: var(--accent); color: #fff; opacity: 1; }
   .bawah { margin-top: auto; border-top: 1px solid rgba(255,255,255,.1); padding-top: 14px; }
-  .bawah .nama { font-size: .85rem; opacity: .7; padding: 0 12px 8px; word-break: break-all; }
+  .bawah .nama { font-size: .85rem; opacity: .7; padding: 0 12px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   main { padding: 28px; overflow-x: auto; }
   h1 { font-size: 1.4rem; margin: 0 0 6px; }
   .sub { color: var(--muted); margin: 0 0 20px; font-size: .95rem; }
@@ -120,6 +120,7 @@
     <nav>
       <button class="menu aktif" data-view="dashboard">Dashboard</button>
       <button class="menu" data-view="proses">Proses Data</button>
+      <button class="menu" data-view="masukan">Beri Masukan</button>
     </nav>
     <div class="bawah">
       <div class="nama" id="namaUser"></div>
@@ -190,7 +191,17 @@
         </div>
       </div>
     </section>
-
+    <!-- BERI MASUKAN -->
+    <section id="view-masukan" class="hidden">
+      <h1>Beri Masukan</h1>
+      <p class="sub">Tulis kendala atau saran Anda. Pesan akan dibuka di WhatsApp admin.</p>
+      <div class="card" style="max-width:560px">
+        <form id="formMasukan">
+          <textarea name="pesan" rows="5" placeholder="Tulis kendala atau masukan Anda" required style="padding:10px 12px;border-radius:8px;border:1px solid var(--line);font:inherit;resize:vertical"></textarea>
+          <button class="utama" type="submit">Kirim ke WhatsApp</button>
+        </form>
+      </div>
+    </section>
     <!-- PROSES DATA -->
     <section id="view-proses" class="hidden">
       <h1>Proses Data</h1>
@@ -447,7 +458,16 @@
   });
 
   $("#btnRefresh").addEventListener("click", muatProfil);
-
+  // ----- beri masukan -----
+  $("#formMasukan").addEventListener("submit", e => {
+    e.preventDefault();
+    const kendala = new FormData(e.target).get("pesan").trim();
+    if (!kendala || !me) return;
+    const teks = `${me.nama}\nkendala : ${kendala}`;
+    // Dibuka langsung dari klik, jadi tidak diblokir popup browser
+    window.open(`https://wa.me/6285158996011?text=${encodeURIComponent(teks)}`, "_blank");
+    e.target.reset();
+  });
   // ----- proses faktur -----
   const drop = $("#drop");
   const fileInput = $("#fileInput");
